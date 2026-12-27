@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Stock Market Roller Coaster 2026</title>
+  <meta name="description" content="Ride the 2026 stock market. The S&amp;P 500 is one track, the same companies weighted equally are the other. Zoom from the whole year into the front seat, and see why they split.">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:title" content="Stock Market Roller Coaster 2026">
+  <meta property="og:description" content="The S&amp;P 500 on one track, the same companies weighted equally on the other. Take the front seat.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mannp09.github.io/stock-market-roller-coaster/">
+  <meta property="og:image" content="https://mannp09.github.io/stock-market-roller-coaster/preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/ride.css">
+  <link rel="stylesheet" href="styles/why.css">
+</head>
+<body>
+  <a class="skip" href="#why">Skip to why the tracks split</a>
+  <main>
+    <section class="ride" id="ride" aria-label="The ride" data-view="side">
+      <canvas id="scene" tabindex="0" role="application" aria-label="The S&amp;P 500 and the equal weight index in 2026 as two roller coaster tracks. Space plays, left and right arrows move a day, plus and minus zoom, 1, 2 and 3 change the view."></canvas>
+      <div class="labels" id="labels"></div>
+      <p class="hover" id="hover" hidden></p>
+
+      <header class="top" id="top">
+        <h1>Stock Market Roller Coaster <span>2026</span></h1>
+        <nav aria-label="Sections">
+          <a href="#why">Why They Split</a>
+          <a href="#companies">Companies</a>
+          <a href="#news">News</a>
+          <a href="https://github.com/mannp09/stock-market-roller-coaster">GitHub</a>
+        </nav>
+        <div class="now">
+          <p id="date"></p>
+          <dl>
+            <div><dt><i class="dot size"></i>S&amp;P 500</dt><dd id="now-size"></dd></div>
+            <div><dt><i class="dot equal"></i>Equal Weight</dt><dd id="now-equal"></dd></div>
+          </dl>
+        </div>
+      </header>
+
+      <article class="card" id="card" hidden>
+        <p id="card-date"></p>
+        <h2 id="card-title"></h2>
+        <p id="card-text"></p>
+        <p class="moves" id="card-moves"></p>
+        <a id="card-link" target="_blank" rel="noopener"></a>
+      </article>
+      <div class="chosen" id="chosen" hidden><span id="chosen-name"></span><b id="chosen-move"></b><button type="button" id="chosen-clear" aria-label="Stop following this company"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+
+      <footer class="dock" id="dock">
+        <p class="hint" id="hint">Tap the track to start anywhere. Scroll or pinch to zoom, all the way into the front seat.</p>
+        <div class="line">
+          <button class="play" id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M8 5.500v13l11-6.500z"/><path class="stop" d="M8.500 6v12M15.500 6v12"/></svg></button>
+          <div class="timeline"><canvas id="mini" aria-hidden="true"></canvas><input id="scrub" type="range" min="0" step="1" aria-label="Day"></div>
+        </div>
+        <div class="tools">
+          <div class="seg" id="views" role="group" aria-label="View">
+            <button type="button" data-view="side">Side</button><button type="button" data-view="chase">Chase</button><button type="button" data-view="seat">Front Seat</button>
+          </div>
+          <div class="seg" id="kinds" role="group" aria-label="Track to ride">
+            <button type="button" data-kind="size">S&amp;P 500</button><button type="button" data-kind="equal">Equal Weight</button>
+          </div>
+          <button class="pill" id="crowd" type="button" aria-pressed="false">500 Companies</button>
+          <div class="zoom">
+            <button class="round" id="zoom-out" type="button" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+            <input id="zoom" type="range" min="0" max="1000" step="1" aria-label="Zoom">
+            <button class="round" id="zoom-in" type="button" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+          </div>
+          <button class="round" id="speed" type="button" aria-label="Speed">1×</button>
+          <button class="round" id="sound" type="button" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="waves" d="M15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/><path class="muted" d="M16 10l4.500 4.500M20.500 10L16 14.500"/></svg></button>
+        </div>
+      </footer>
+      <p class="no-webgl" id="no-webgl" hidden>This ride needs WebGL, which is off in this browser. Everything below still works.</p>
+    </section>
+
+    <section class="why" id="why">
+      <div class="head">
+        <h2>Same Companies, Two Tracks</h2>
+        <p class="lede">The S&amp;P 500 counts a company by its size. Equal weight counts every company the same. That is the whole difference, and in 2026 it was a big one.</p>
+      </div>
+      <div class="wide">
+        <div class="scroller"><div class="seg" id="periods" role="group" aria-label="Part of the year"></div></div>
+        <p class="dates" id="period-dates"></p>
+        <dl class="totals" id="totals"></dl>
+
+        <article class="panel" id="beam-panel">
+          <h3>Move The Balance Point</h3>
+          <p>Each circle is a company, placed by how much its stock moved. Bigger circles weigh more. The beam balances where the index ended up.</p>
+          <div class="beam"><canvas id="beam" role="img" aria-label="Every company on a beam by its change. Weighted by size the beam balances at the S&amp;P 500, weighted equally it balances at the equal weight index."></canvas><div class="tip" id="tip" hidden><b></b><span></span></div></div>
+          <label class="mixer"><span>By Size</span><input id="even" type="range" min="0" max="100" value="0" aria-label="From weighting by size to weighting equally"><span>Equal</span></label>
+        </article>
+
+        <div class="two">
+          <article class="panel">
+            <h3>Ten Companies Against The Rest</h3>
+            <p id="split-text"></p>
+            <div id="split"></div>
+            <p class="small">Points each group added to or took from the index.</p>
+            <ul class="ten" id="ten" aria-label="The ten biggest companies, with their weight in the S&amp;P 500 and their change"></ul>
+          </article>
+          <article class="panel">
+            <h3>Two Different Mixes</h3>
+            <p>Counting by size puts far more of the index in technology.</p>
+            <div class="plain-table" tabindex="0" role="region" aria-label="Sectors">
+              <table><thead><tr><th scope="col">Sector</th><th scope="col">Weight</th><th scope="col" class="num">S&amp;P 500</th><th scope="col" class="num">Equal</th></tr></thead><tbody id="sectors"></tbody></table>
+            </div>
+            <p class="small">Weight at the start, then the points each sector added.</p>
+          </article>
+        </div>
+
+        <article class="panel">
+          <h3>Who Pushed Them Apart</h3>
+          <p>A company helps the S&amp;P 500 pull ahead when it is large and rises, or small and falls. The number is points of the gap. Pick one to follow it on the ride.</p>
+          <div class="pushers" id="pushers"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="why" id="companies">
+      <div class="head">
+        <h2>Every Company</h2>
+        <p class="lede" id="companies-text"></p>
+      </div>
+      <div class="wide">
+        <div class="finder">
+          <input id="search" type="search" placeholder="Name or ticker" aria-label="Find a company" autocomplete="off" spellcheck="false">
+          <select id="sector" aria-label="Sector"><option value="">All Sectors</option></select>
+          <p id="found" role="status"></p>
+        </div>
+        <div class="panel table-panel" tabindex="0" role="region" aria-label="Companies">
+          <table id="table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table>
+        </div>
+        <button class="pill" id="more" type="button"></button>
+      </div>
+    </section>
+
+    <section class="why" id="news">
+      <div class="head">
+        <h2>What Was In The News</h2>
+        <p class="lede">The moves are from the data. The news is what was reported that day. Many things move a market at once.</p>
+      </div>
+      <div class="wide"><ol class="events" id="events"></ol></div>
+    </section>
+
+    <section class="why sources" id="sources">
+      <div class="wide">
+        <h2>Sources And Method</h2>
+        <p id="method"></p>
+        <p>Weights and closing holdings come from the <a href="https://www.ishares.com/us/products/239726/ishares-core-sp-500-etf">iShares Core S&amp;P 500 ETF</a>, which publishes what it holds every day. Closing prices and both indexes come from Yahoo Finance. The page stores percentage changes and weights, not prices.</p>
+        <p>Changes leave out dividends, the way the index is quoted in the news. SPY and RSP are the funds that follow the two indexes. <span id="dividends"></span></p>
+        <p>The S&amp;P 500 and the S&amp;P 500 Equal Weight Index are products of S&amp;P Dow Jones Indices. This is history, for education. It is not investment advice.</p>
+      </div>
+    </section>
+  </main>
+  <footer class="end"><div class="wide"><p>Made by <a href="https://mannp.com">Mann Patel</a></p><p><a href="https://github.com/mannp09/stock-market-roller-coaster">Source On GitHub</a></p></div></footer>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

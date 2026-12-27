@@ -1,0 +1,60 @@
+@font-face { font-family: Manrope; src: url('../fonts/manrope.woff2') format('woff2'); font-weight: 400 800; font-display: swap; }
+:root {
+  --bg: #000; --card: #161617; --well: #242426; --control: #1d1d1f; --control-on: #48484a;
+  --ink: #f5f5f7; --ink-2: #a1a1a6; --hair: rgb(255 255 255 / 0.16);
+  --blue: #2997ff; --button: #0071e3; --size: #2997ff; --equal: #ff9f0a; --up: #30d158; --down: #ff6961;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: #000; }
+body { font-family: Manrope, system-ui, sans-serif; font-size: 17px; line-height: 1.47; letter-spacing: -0.012em; color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+button, input, select { font: inherit; letter-spacing: inherit; }
+button { cursor: pointer; }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.skip { position: absolute; left: -999px; top: 8px; z-index: 20; padding: 8px 16px; border-radius: 8px; background: #fff; color: #000; }
+.skip:focus { left: 8px; }
+h1, h2 { font-weight: 700; letter-spacing: -0.03em; line-height: 1.07; text-wrap: balance; }
+h3 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+h4 { font-size: 15px; font-weight: 700; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.soft { color: var(--ink-2); }
+.dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; }
+.dot.size { background: var(--size); }
+.dot.equal { background: var(--equal); }
+
+.pill, select {
+  border: 0; border-radius: 980px; min-height: 44px; padding: 0 18px; color: var(--ink); background-color: var(--control);
+  font-size: 14px; font-weight: 600; white-space: nowrap; transition: background-color 0.2s, color 0.2s, transform 0.16s var(--ease);
+}
+.pill:hover, select:hover { background-color: #2c2c2e; }
+.pill:active { transform: scale(0.97); }
+.pill[aria-pressed='true'] { background: var(--ink); color: #000; }
+select {
+  -webkit-appearance: none; appearance: none; padding-right: 38px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1a6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 20px;
+}
+.round { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; color: var(--ink); background: var(--control); font-size: 14px; font-weight: 700; transition: background-color 0.2s, transform 0.16s var(--ease); }
+.round:hover { background: #2c2c2e; }
+.round:active { transform: scale(0.94); }
+.round svg, .chosen svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.seg { display: flex; padding: 3px; border-radius: 980px; background: var(--control); }
+.seg button { border: 0; border-radius: 980px; min-height: 38px; padding: 0 15px; background: transparent; color: #d2d2d7; font-size: 14px; font-weight: 600; white-space: nowrap; transition: background-color 0.2s, color 0.2s; }
+.seg button:hover { color: #fff; }
+.seg button[aria-pressed='true'] { background: var(--control-on); color: #fff; }
+
+input[type='range'] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; touch-action: pan-y; --fill: 0%; }
+input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ink) var(--fill), #3a3a3c var(--fill)); }
+input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--ink) var(--fill), #3a3a3c var(--fill)); }
+input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
+input[type='range']::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; animation: none !important; }
+}

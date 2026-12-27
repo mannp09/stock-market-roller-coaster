@@ -1,0 +1,14 @@
+{
+  "name": "stock-market-roller-coaster",
+  "version": "1.0.0",
+  "description": "Ride the 2026 stock market as a roller coaster: the S&P 500 on one track, the same companies weighted equally on the other.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "Mann Patel (https://mannp.com)",
+  "scripts": {
+    "data": "python scripts/build_data.py",
+    "test": "node --test \"test/*.test.js\"",
+    "start": "npx --yes serve ."
+  }
+}

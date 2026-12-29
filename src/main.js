@@ -99,8 +99,6 @@ function showEvent(event, held = false) {
   card.hidden = true;
   delete card.dataset.spot;
   if (!event) return;
-  // On a fall the balls are low, so the news goes high, and the other way round.
-  card.dataset.way = tone(event.moves.size);
   $('card-date').textContent = longDate(event.day);
   $('card-title').textContent = event.title;
   $('card-text').textContent = event.text;

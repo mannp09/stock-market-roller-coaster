@@ -68,7 +68,7 @@ export class Balls {
     // Room on screen for a full move up and a full move down, and what that is in units where the balls fly.
     const middle = height / 2 - form.shift;
     const words = 44;
-    const news = width < 700 ? 58 : 0; // on a phone the news card sits over them
+    const news = width < 700 ? 58 : width < 1081 ? 74 : 0; // on a phone or a tablet the news card sits over them
     const [above, below] = [middle - pads.top - words - news, height - pads.bottom - middle - words];
     const unit = (2 * LEAD * Math.tan(THREE.MathUtils.degToRad(form.lens / 2))) / height; // units in a pixel
     const reach = Math.max(60, (above + below) / 2);

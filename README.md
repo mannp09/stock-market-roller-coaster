@@ -4,7 +4,7 @@
 
 ### [Take The Ride](https://mannp09.github.io/stock-market-roller-coaster/)
 
-![A train of riders on the blue S&P 500 track in October 2026, with the orange equal weight track beside it and a trail for every company](preview.png)
+![A train of riders on the blue S&P 500 track in November 2026, with the ten biggest companies as balls beside it, green over the line and red under it](preview.png)
 
 Through December 24, 2026, the S&P 500 was up 8.6%. Count every company the same and it was up 13.7%. In early October the S&P 500 was the one in front, by 4 points. This page lets you ride both, then shows which companies pulled them apart.
 
@@ -15,9 +15,11 @@ Through December 24, 2026, the S&P 500 was up 8.6%. Count every company the same
 - **Switch tracks.** Ride the S&P 500 or Equal Weight and see the other one go by.
 - **500 companies beside you.** Each trail is one company, at the height of its own change. Tap one to follow it.
 - **News on the way.** Fifteen signs stand on the day the market could first react, each with its source.
-- **Look around.** Drag in the front seat to turn your head. Sound is there if you want it.
+- **The giants ride beside you.** The ten biggest companies are balls next to the train. Height is the move that day, size is the share of the index, green is up and red is down.
+- **Feel how deep it is.** A red wall beside every fall reaches up to the high it began from. A green one beside every climb reaches down to the low. The number at the top tells you how far you have come.
+- **Pause and look around.** Drag to turn all the way round, up at the hill behind you or down at the ground. Press play and you face forward again. Sound is there if you want it.
 
-Height is real: the track passes through every daily close and never goes above or below the two closes around it. The bends to the left and right are only for fun.
+Height is real: the track passes through every daily close and never goes above or below the two closes around it. The bends to the left and right are only for fun. When a ball moves more than 12% in a day, all the balls are drawn to a smaller scale so everyone fits. A fall or a climb is counted from its highest or lowest close, once the track has turned by 5%.
 
 | Key | Does |
 |---|---|
@@ -25,6 +27,7 @@ Height is real: the track passes through every daily close and never goes above 
 | Left, Right | One day back or forward, five with Shift |
 | + and - | Zoom |
 | 1, 2, 3 | Side, chase, front seat |
+| A, D, W, S | Turn your head, and 0 faces forward |
 | Home, End | First day, last day |
 
 ## Why The Tracks Split
@@ -83,9 +86,13 @@ data/         two files, rebuilt by scripts/build_data.py
 |---|---|
 | [`src/core/market.js`](src/core/market.js) | Reads the data and works out who moved each index |
 | [`src/core/track.js`](src/core/track.js) | Turns closes into a track |
+| [`src/core/giants.js`](src/core/giants.js) | Who the biggest companies are each day, and their moves |
+| [`src/core/depth.js`](src/core/depth.js) | Falls and climbs, and how far each has come |
 | [`src/core/zoom.js`](src/core/zoom.js) | One number from the whole year to the front seat |
 | [`src/view/rig.js`](src/view/rig.js) | The camera |
 | [`src/view/stage.js`](src/view/stage.js) | The 3D scene, and every way to touch it |
+| [`src/view/balls.js`](src/view/balls.js) | The balls beside the train |
+| [`src/view/walls.js`](src/view/walls.js) | The walls that show the depth |
 | [`src/view/balance.js`](src/view/balance.js) | The beam |
 | [`src/content/events.js`](src/content/events.js) | The news and its sources |
 | [`scripts/build_data.py`](scripts/build_data.py) | Downloads, checks and packs the data |

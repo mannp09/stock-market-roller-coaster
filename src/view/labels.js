@@ -1,5 +1,7 @@
 import { grown } from '../core/market.js';
+import { shortName } from '../core/giants.js';
 import { DAY, PERCENT, bend } from '../core/track.js';
+import { MOST } from './balls.js';
 import { NAMES } from './colors.js';
 import { el, month, percent, tone } from './format.js';
 
@@ -32,7 +34,12 @@ export class Labels {
       const value = el('b');
       return { name, value, node: el('span', { class: 'company' }, name, value) };
     });
-    layer.append(...[this.ticks, this.months, this.events, this.names, this.riders, this.tags].flat().map((l) => l.node));
+    this.balls = Array.from({ length: MOST }, () => {
+      const name = el('span');
+      const value = el('b');
+      return { name, value, node: el('span', { class: 'ball' }, name, value) };
+    });
+    layer.append(...[this.ticks, this.months, this.events, this.names, this.balls, this.riders, this.tags].flat().map((l) => l.node));
     this.p = {};
   }
 
@@ -45,7 +52,7 @@ export class Labels {
   }
 
   /** @param {import('./stage.js').Stage} stage */
-  update(stage, { day, zoom, kind, crowd, pick }) {
+  update(stage, { day, zoom, kind, crowd, pick, card = null }) {
     const { rig, tracks } = stage;
     const { p, market } = this;
     const { swing } = rig.frame;
@@ -114,20 +121,10 @@ export class Labels {
       if (!clash) taken.push(box);
     }
 
-    // Names of the giants you are riding past.
-    const rows = pick >= 0 ? [pick, ...stage.giants.filter((r) => r !== pick)] : stage.giants;
-    const placed = [];
-    // Room for the signs beside the track.
-    const signs = swing > 0.9 ? this.events.flatMap(({ event }, i) => {
-      if (event.index < day - 1 || event.index > day + 12) return [];
-      const { x, y, z } = tracks[kind].boards.children[i].position;
-      rig.project(x, y + 4.6, z, p);
-      const size = rig.height / (2 * Math.tan((rig.camera.fov * Math.PI) / 360) * p.away);
-      return p.front ? [{ x: p.x - 5 * size, y: p.y - 2.2 * size, w: 10 * size, h: 4.4 * size }] : [];
-    }) : [];
+    // Nothing goes under the news card.
+    this.#nameBalls(stage, { pick, taken: card ? [...taken, card] : taken, floor });
+
     let n = 0;
-    const show = swing > 0.9 && (crowd > 0.5 || pick >= 0) ? 1 : 0;
-    const limit = narrow ? 4 : 8;
     if (rig.wide > 0.5) {
       const taken_ = spots.filter((s) => s.spot.x > rig.width - 330).map((s) => s.y ?? s.spot.y);
       const last = market.count - 1;
@@ -145,24 +142,65 @@ export class Labels {
         this.#put(label.node, p.x + 12, p.y - 12, (rig.wide - 0.5) * 2);
       }
     }
-    for (const row of rows) {
-      if (!show || n >= limit) break;
-      if (crowd <= 0.5 && row !== pick) break;
-      const ahead = Math.min(market.count - 1, day + 2.6 + (stage.lanes.get(row).rank % 4) * 0.9);
-      const spot = stage.spot(row, ahead, p);
-      if (!spot || !p.front || p.x < 10 || p.x > rig.width - 150 || p.y < rig.pads.top + 8 || p.y > (zoom > 0.9 ? rig.height * 0.66 : floor - 40)) continue;
-      if (placed.some((q) => Math.abs(q.x - p.x) < 158 && Math.abs(q.y - p.y) < 30)) continue;
-      if (signs.some((s) => p.x < s.x + s.w && s.x < p.x + 160 && p.y - 12 < s.y + s.h && s.y < p.y + 12)) continue;
-      placed.push({ x: p.x, y: p.y });
-      const label = this.names[n++];
-      const value = (grown(market, row, Math.floor(Math.min(day, ahead))) - 1) * 100;
-      if (!Number.isFinite(value)) { n--; continue; }
-      label.name.textContent = market.companies[row].name;
-      label.value.textContent = percent(value, 0);
-      label.value.className = tone(value, 0);
-      label.node.classList.toggle('picked', row === pick);
-      this.#put(label.node, p.x + 8, p.y - 12, 1);
+    // The company you follow, on its trail just ahead. When it is a ball it already has its name.
+    if (swing > 0.9 && pick >= 0 && !stage.balls.items.some((i) => i.show > 0.5 && i.row === pick)) {
+      const spot = stage.spot(pick, Math.min(market.count - 1, day + 2.6), p);
+      const value = (grown(market, pick, Math.round(day)) - 1) * 100;
+      if (spot && p.front && Number.isFinite(value) && p.x > 10 && p.x < rig.width - 150 && p.y > rig.pads.top + 8 && p.y < floor - 40) {
+        const label = this.names[n++];
+        label.name.textContent = market.companies[pick].name;
+        label.value.textContent = percent(value, 0);
+        label.value.className = tone(value, 0);
+        label.node.classList.add('picked');
+        this.#put(label.node, p.x + 8, p.y - 12, 1);
+      }
     }
     for (; n < this.names.length; n++) this.#put(this.names[n].node, 0, 0, 0);
+  }
+
+  /** A name and a number for each ball, over a rising one and under a falling one. */
+  #nameBalls({ balls, rig, market }, { pick, taken, floor }) {
+    const placed = [...taken];
+    const order = this.balls.map((label, i) => ({ label, item: balls.items[i] })).sort((a, b) => b.item.radius - a.item.radius);
+    // Where the balls are, so no name lies on somebody else's.
+    const round = balls.items.filter((i) => i.px && i.show > 0.5).map((item) => ({ item, x: item.px.x - item.px.r * 0.8, y: item.px.y - item.px.r * 0.8, w: item.px.r * 1.6, h: item.px.r * 1.6 }));
+    for (const { label, item } of order) {
+      const { px } = item;
+      const value = balls.ride ? item.move : item.value;
+      if (!px || item.show < 0.6 || !Number.isFinite(value) || px.x < 0 || px.x > rig.width || px.y < rig.pads.top - 30 || px.y > floor) {
+        this.#put(label.node, 0, 0, 0);
+        continue;
+      }
+      const name = shortName(market.companies[item.row].name);
+      const text = percent(value, balls.ride ? 1 : 0);
+      if (label.name.textContent !== name) label.name.textContent = name;
+      if (label.value.textContent !== text) label.value.textContent = text;
+      label.value.className = tone(value, balls.ride ? 1 : 0);
+      label.node.classList.toggle('picked', item.row === pick);
+      label.node.classList.toggle('aside', !balls.ride);
+      if (!balls.ride) {
+        // From the side: one line, to the left of the ball.
+        const box = { x: px.x - px.r - 130, y: px.y - 9, w: 130, h: 18 };
+        const clear = rig.width >= 700 && box.x > 60 && !placed.some((t) => box.x < t.x + t.w && t.x < box.x + box.w && box.y < t.y + t.h && t.y < box.y + box.h);
+        if (clear) placed.push(box);
+        this.#put(label.node, px.x - px.r - 7, px.y - 9, clear ? item.show : 0);
+        continue;
+      }
+      const phone = rig.width < 700;
+      const w = Math.max(name.length * (phone ? 6.1 : 7.4), phone ? 38 : 44);
+      const x = Math.min(rig.width - w / 2 - 6, Math.max(w / 2 + 6, px.x));
+      const aside = px.r + w / 2 + 5;
+      const [over, under] = [[x, px.y - px.r - 40], [x, px.y + px.r + 4]];
+      const beside = [[px.x - aside, px.y - 18], [px.x + aside, px.y - 18]];
+      // The far side of the ball first, then beside it. The near side is where the stem runs.
+      const [first, last] = value < 0 ? [under, over] : [over, under];
+      const spots = phone ? [first, last, ...beside] : [first, ...beside, last];
+      const hits = (list, left, top) => list.some((t) => left < t.x + t.w && t.x < left + w && top < t.y + t.h && t.y < top + 36);
+      const fits = ([cx, top]) => cx - w / 2 > 2 && cx + w / 2 < rig.width - 2 && top > rig.pads.top - 6 && top + 36 < floor - 4 && !hits(placed, cx - w / 2, top);
+      const others = round.filter((b) => b.item !== item);
+      const found = spots.find((s) => fits(s) && !hits(others, s[0] - w / 2, s[1])) ?? [first, last].find(fits);
+      if (found) placed.push({ x: found[0] - w / 2, y: found[1], w, h: 36 });
+      this.#put(label.node, ...(found ?? [0, 0]), found ? item.show : 0);
+    }
   }
 }

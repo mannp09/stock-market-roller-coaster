@@ -10,6 +10,7 @@ const CARS = 3;
 const SHIRTS = ['#f5f5f7', '#64d2ff', '#ffd60a', '#ff9f9a', '#a5e8b5', '#d8b4ff'];
 const SKIN = ['#8d5a3b', '#e3b38d', '#c68a5f', '#f1cba8', '#6b4227', '#d9a27a'];
 const HAIR = ['#1c1613', '#3a2618', '#121212', '#7a4b22', '#1a1a1a', '#2b1d14'];
+const FACE = new THREE.MeshBasicMaterial({ color: '#1a1210' });
 
 function rider(i) {
   const group = new THREE.Group();
@@ -23,6 +24,16 @@ function rider(i) {
   const top = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hair);
   top.position.set(-0.03, 1.61, 0);
   group.add(body, head, top);
+  // A face, for when you look back.
+  for (const z of [-0.085, 0.085]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), FACE);
+    eye.position.set(0.222, 1.6, z);
+    group.add(eye);
+  }
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 6, 14, Math.PI), FACE);
+  smile.position.set(0.222, 1.53, 0);
+  smile.rotation.set(Math.PI, Math.PI / 2, 0);
+  group.add(smile);
   for (const side of [-1, 1]) {
     const arm = new THREE.Group();
     const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.36, 3, 8), shirt);

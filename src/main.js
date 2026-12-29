@@ -1,9 +1,11 @@
 import { EVENTS, PERIODS } from './content/events.js';
+import { between, legAt } from './core/depth.js';
 import { change, grown, readMarket } from './core/market.js';
 import { VIEWS, pace, viewAt } from './core/zoom.js';
 import { Balance } from './view/balance.js';
 import { NAMES } from './view/colors.js';
 import { date, el, longDate, percent, tone } from './view/format.js';
+import { corner } from './view/corner.js';
 import { Labels } from './view/labels.js';
 import { showReasons, study } from './view/reasons.js';
 import { Sound } from './view/sound.js';
@@ -28,7 +30,7 @@ const events = EVENTS.map((event) => {
 });
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const state = { day: last, goal: last, zoom: 0, zoomGoal: 0, kind: 'size', playing: false, speed: 0, crowd: false, crowdNow: 0, range: null, crowdAsked: false, pick: -1, event: null, eventHeld: false };
+const state = { day: last, goal: last, zoom: 0, zoomGoal: 0, kind: 'size', playing: false, speed: 0, crowd: false, crowdNow: 0, range: null, crowdAsked: false, pick: -1, event: null, eventHeld: false, rush: 0, facing: false };
 const sound = new Sound();
 let stage = null;
 let labels = null;
@@ -53,6 +55,7 @@ function setDay(day, { quick = false } = {}) {
 
 function setZoom(zoom) {
   state.zoomGoal = clamp(zoom, 0, 1);
+  stage?.rig.settle();
   if (calm) state.zoom = state.zoomGoal;
   // The companies come out for the ride, until someone says otherwise.
   if (!state.crowdAsked) state.crowd = state.zoomGoal > 0.6;
@@ -64,6 +67,7 @@ function play(on = !state.playing) {
   state.playing = on;
   $('play').classList.toggle('playing', on);
   $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  stage?.rig.settle();
   if (on) hideHint();
   else setDay(Math.round(state.goal)); // rest on a close
   wake();
@@ -93,7 +97,10 @@ function showEvent(event, held = false) {
   state.event = event;
   const card = $('card');
   card.hidden = true;
+  delete card.dataset.spot;
   if (!event) return;
+  // On a fall the balls are low, so the news goes high, and the other way round.
+  card.dataset.way = tone(event.moves.size);
   $('card-date').textContent = longDate(event.day);
   $('card-title').textContent = event.title;
   $('card-text').textContent = event.text;
@@ -105,6 +112,13 @@ function showEvent(event, held = false) {
   }
   void card.offsetWidth; // start the entrance again
   card.hidden = false;
+}
+
+/** Where the news card is, or null. */
+function cardBox() {
+  if (!state.event) return null;
+  const { left: x, top, width: w, height: h } = $('card').getBoundingClientRect();
+  return { x, y: top + scrollY, w, h };
 }
 
 const moves = (event) => ['size', 'equal'].map((k) => el('span', {}, NAMES[k], el('b', { class: tone(event.moves[k]) }, percent(event.moves[k]))));
@@ -156,28 +170,34 @@ function tick(now) {
     });
   }
   const look = stage?.rig.look;
-  if (look && !looking && (state.playing || state.zoom < 0.5)) {
-    look.yaw *= Math.exp(-dt * 2.4);
-    look.pitch *= Math.exp(-dt * 2.4);
+  if (look && !looking && (state.playing || state.zoom < 0.5 || state.facing)) {
+    look.yaw = Math.abs(look.yaw) < 0.002 ? 0 : look.yaw * Math.exp(-dt * 3);
+    look.pitch = Math.abs(look.pitch) < 0.002 ? 0 : look.pitch * Math.exp(-dt * 3);
   }
+  if (look && !look.yaw && !look.pitch) state.facing = false;
+  // The view opens up a little on the way down.
+  const drop = state.playing && !calm && stage ? stage.tracks[state.kind].track.at(state.day) : null;
+  const rushGoal = drop ? clamp((-drop.dy / drop.dx) * 1.3, 0, 1) : 0;
+  state.rush = Math.abs(rushGoal - state.rush) < 0.004 ? rushGoal : state.rush + (rushGoal - state.rush) * (1 - Math.exp(-dt * 3));
 
   // The news shows as you reach it and leaves once you are past.
   if (!state.eventHeld || Math.abs(state.event.index - state.day) > 1) {
-    const window_ = state.zoom > 0.6 ? [0.8, 5] : [0.5, state.playing ? 9 : 2.5];
+    const window_ = state.zoom > 0.6 ? [0.8, state.playing ? 3.5 : 1] : [0.5, state.playing ? 9 : 2.5];
     const passing = events.filter((e) => state.day >= e.index - window_[0] && state.day <= e.index + window_[1]).at(-1) ?? null;
     showEvent(state.day >= last && !state.playing ? null : passing);
   }
 
   readout();
   if (stage && inView) {
-    stage.draw({ day: state.day, zoom: state.zoom, kind: state.kind, crowd: state.crowdNow, pick: state.pick, range: state.range });
-    labels.update(stage, { day: state.day, zoom: state.zoom, kind: state.kind, crowd: state.crowdNow, pick: state.pick });
+    stage.draw({ day: state.day, zoom: state.zoom, kind: state.kind, crowd: state.crowdNow, pick: state.pick, range: state.range, rush: state.rush });
+    if (state.event && state.zoom < 0.5) $('card').dataset.spot = corner($('card'), stage, { day: state.day, busy: state.pick >= 0 });
+    labels.update(stage, { day: state.day, zoom: state.zoom, kind: state.kind, crowd: state.crowdNow, pick: state.pick, card: cardBox() });
   }
   if (inView) timeline.update(state.day, state.kind);
   const speed = (Math.abs(state.day - before) / dt) || 0;
   const s = stage?.tracks[state.kind].track.at(state.day);
   sound.update({ moving: state.playing && inView, speed, slope: s ? s.dy / s.dx : 0, near: clamp((state.zoom - 0.3) / 0.5, 0.12, 1), day: state.day });
-  if (state.playing || state.day !== state.goal || state.zoom !== state.zoomGoal || crowdGap || roomGap || (look && !looking && state.playing && Math.abs(look.yaw) > 0.001)) wake();
+  if (state.playing || state.day !== state.goal || state.zoom !== state.zoomGoal || crowdGap || roomGap || state.rush !== rushGoal || (look && !looking && (state.playing || state.zoom < 0.5 || state.facing) && (look.yaw || look.pitch))) wake();
 }
 
 const said = {};
@@ -195,7 +215,19 @@ function readout() {
     const v = market.lines[kind][whole];
     say(`now-${kind}`, percent(v), whole ? tone(v) : '');
   }
+  // How far the ride has fallen or climbed since it last turned.
+  const line = market.lines[state.kind];
+  const leg = stage && legAt(stage.tracks[state.kind].walls.legs, whole);
+  const turned = leg ? between(line[leg.from], line[whole]) : 0;
+  say('depth', leg ? `${percent(turned)} from the ${leg.from ? `${leg.up ? 'low' : 'high'} of ${date(market.days[leg.from])}` : 'start'}` : '', tone(turned));
   const view = viewAt(state.zoomGoal);
+  const free = view !== 'side' && !state.playing;
+  $('ride').toggleAttribute('data-free', free);
+  say('key', view === 'side' ? '' : free ? 'Drag to look all the way around. Press play to carry on.' : 'The biggest companies ride beside you. Height is the move that day, size is the share of the index.');
+  $('hint').hidden = view !== 'side';
+  $('key').hidden = view === 'side';
+  const { yaw = 0, pitch = 0 } = stage?.rig.look ?? {};
+  $('forward').hidden = !free || state.facing || Math.hypot(Math.sin(yaw / 2) * 2, pitch) < 0.3;
   if ($('ride').dataset.view !== view || said.kind !== state.kind) {
     $('ride').dataset.view = view;
     said.kind = state.kind;
@@ -223,6 +255,7 @@ function measure() {
   const dock = $('dock').offsetHeight;
   $('ride').style.setProperty('--dock', `${dock}px`);
   const top = $('top').offsetHeight + 10;
+  $('ride').style.setProperty('--head', `${top}px`);
   stage?.resize({ top, bottom: dock });
   wake();
 }
@@ -269,8 +302,8 @@ try {
       zoom: (by) => { hideHint(); setZoom(state.zoomGoal + by); },
       day: (day) => { hideHint(); if (state.playing) play(false); setDay(day); },
       jump: (day) => { hideHint(); setDay(day, { quick: state.playing }); },
-      look: () => { looking = true; wake(); },
-      release: () => { looking = false; wake(); },
+      look: () => { looking = true; state.facing = false; wake(); },
+      release: () => { looking = false; stage?.rig.settle(); wake(); },
       pick: (row) => pickCompany(row),
       event: openEvent,
       hover: (row, at) => {
@@ -314,12 +347,22 @@ $('speed').addEventListener('click', () => {
   $('speed').setAttribute('aria-label', `Speed, ${SPEEDS[state.speed]} times`);
 });
 $('sound').addEventListener('click', async () => $('sound').setAttribute('aria-pressed', String(await sound.toggle())));
+const faceForward = () => { stage?.rig.settle(); state.facing = true; if (calm && stage) Object.assign(stage.rig.look, { yaw: 0, pitch: 0 }); wake(); };
+$('forward').addEventListener('click', faceForward);
 $('chosen-clear').addEventListener('click', () => pickCompany(-1, { show: true }));
 
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || scrollY > innerHeight * 0.6 || /^(INPUT|SELECT|BUTTON|A)$/.test(e.target.tagName)) return;
   const step = e.shiftKey ? 5 : 1;
+  const turn = { a: [70, 0], d: [-70, 0], w: [0, 50], s: [0, -50] }[e.key.toLowerCase()];
+  if (turn && stage && state.zoom > 0.65) {
+    e.preventDefault();
+    state.facing = false;
+    stage.rig.turn(...turn);
+    return wake();
+  }
   const act = {
+    0: faceForward,
     ' ': () => play(), ArrowLeft: () => setDay(Math.round(state.goal) - step), ArrowRight: () => setDay(Math.round(state.goal) + step),
     '+': () => setZoom(state.zoomGoal + 0.1), '=': () => setZoom(state.zoomGoal + 0.1), '-': () => setZoom(state.zoomGoal - 0.1),
     1: () => setZoom(VIEWS.side), 2: () => setZoom(VIEWS.chase), 3: () => setZoom(VIEWS.seat), Home: () => setDay(0), End: () => setDay(last),

@@ -23,7 +23,7 @@
   <a class="skip" href="#why">Skip to why the tracks split</a>
   <main>
     <section class="ride" id="ride" aria-label="The ride" data-view="side">
-      <canvas id="scene" tabindex="0" role="application" aria-label="The S&amp;P 500 and the equal weight index in 2026 as two roller coaster tracks. Space plays, left and right arrows move a day, plus and minus zoom, 1, 2 and 3 change the view."></canvas>
+      <canvas id="scene" tabindex="0" role="application" aria-label="The S&amp;P 500 and the equal weight index in 2026 as two roller coaster tracks. Space plays, left and right arrows move a day, plus and minus zoom, 1, 2 and 3 change the view, and on the ride A, D, W and S turn your head."></canvas>
       <div class="labels" id="labels"></div>
       <p class="hover" id="hover" hidden></p>
 
@@ -41,6 +41,7 @@
             <div><dt><i class="dot size"></i>S&amp;P 500</dt><dd id="now-size"></dd></div>
             <div><dt><i class="dot equal"></i>Equal Weight</dt><dd id="now-equal"></dd></div>
           </dl>
+          <p class="depth"><span id="depth"></span></p>
         </div>
       </header>
 
@@ -54,7 +55,9 @@
       <div class="chosen" id="chosen" hidden><span id="chosen-name"></span><b id="chosen-move"></b><button type="button" id="chosen-clear" aria-label="Stop following this company"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
 
       <footer class="dock" id="dock">
+        <button class="pill" id="forward" type="button" hidden>Face Forward</button>
         <p class="hint" id="hint">Tap the track to start anywhere. Scroll or pinch to zoom, all the way into the front seat.</p>
+        <p class="hint" id="key" hidden></p>
         <div class="line">
           <button class="play" id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M8 5.500v13l11-6.500z"/><path class="stop" d="M8.500 6v12M15.500 6v12"/></svg></button>
           <div class="timeline"><canvas id="mini" aria-hidden="true"></canvas><input id="scrub" type="range" min="0" step="1" aria-label="Day"></div>
@@ -153,6 +156,7 @@
         <h2>Sources And Method</h2>
         <p id="method"></p>
         <p>Weights and closing holdings come from the <a href="https://www.ishares.com/us/products/239726/ishares-core-sp-500-etf">iShares Core S&amp;P 500 ETF</a>, which publishes what it holds every day. Closing prices and both indexes come from Yahoo Finance. The page stores percentage changes and weights, not prices.</p>
+        <p>The balls beside the train are the biggest companies of that day: ten of them, eight on a tablet and six on a phone. A ball’s area is the company’s share of the S&amp;P 500 and its height is its move that day. On a day when one of them moves more than 12%, all the heights are drawn to a smaller scale so everyone fits. The wall beside the track is the depth: it runs from the track to the high a fall began from, or the low a climb began from. A new fall or climb is counted once the track has turned by 5%.</p>
         <p>Changes leave out dividends, the way the index is quoted in the news. SPY and RSP are the funds that follow the two indexes. <span id="dividends"></span></p>
         <p>The S&amp;P 500 and the S&amp;P 500 Equal Weight Index are products of S&amp;P Dow Jones Indices. This is history, for education. It is not investment advice.</p>
       </div>

@@ -7,7 +7,7 @@ import { seat } from './rails.js';
 const whole = { x: 1, y: 1, z: 1 };
 
 /** Words painted on a small canvas, as a texture. */
-function sign(lines, { width, height, back = null }) {
+export function sign(lines, { width, height, back = null }) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -38,6 +38,9 @@ function face(object, s) {
   object.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(s.right, new THREE.Vector3(0, 1, 0), new THREE.Vector3().crossVectors(s.right, new THREE.Vector3(0, 1, 0))));
 }
 
+/** Keep words level and square to whoever is looking, from wherever they look. */
+export const upright = (words, camera) => words.quaternion.copy(words.parent.quaternion).invert().multiply(camera.quaternion);
+
 /** An arch over a track for every new month. */
 export function buildGates(track, days) {
   const group = new THREE.Group();
@@ -61,9 +64,10 @@ export function buildGates(track, days) {
     }
     if (!end) {
       const map = sign([{ text: month(iso), size: 150, y: 116, color: '#ffffff' }], { width: 1024, height: 224 });
-      const words = new THREE.Mesh(plate, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+      const words = new THREE.Mesh(plate, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false }));
       words.position.y = 8.3;
       gate.add(words);
+      gate.userData = { words, top: 9.4 };
     }
     face(gate, s);
     gate.position.copy(s.at);
@@ -88,20 +92,36 @@ export function buildBoards(track, events) {
     ], { width: 1024, height: 384, back: '#f5f5f7' });
     const words = new THREE.Mesh(plate, new THREE.MeshBasicMaterial({ map, transparent: true }));
     words.position.y = 4.6;
-    const post = new THREE.Mesh(pole, metal);
+    const post = new THREE.Mesh(pole, metal.clone());
     post.position.set(0, 0.2, -0.1);
     board.add(post, words);
     face(board, s);
+    Object.assign(board.userData, { day: event.index, words, top: 6.4 });
     board.position.copy(s.at).addScaledVector(s.right, track.kind === 'size' ? 7.6 : -7.6);
     group.add(board);
   }
   return group;
 }
 
-/** Fade everything in a group together. */
-export function fade(group, amount) {
+/** Fade everything in a group together. With a day, each thing also fades as you reach it, so it never covers the view. */
+export function fade(group, amount, rig, day = null) {
   group.visible = amount > 0.01;
-  if (group.visible) group.traverse((o) => { if (o.material) o.material.opacity = amount; });
+  if (!group.visible) return;
+  for (const thing of group.children) {
+    const near = day === null ? 1 : Math.min(1, Math.max(0, (Math.abs(thing.userData.day - day) - 0.35) / 0.55));
+    thing.visible = near > 0;
+    if (near) thing.traverse((o) => { if (o.material) o.material.opacity = amount * near; });
+    if (near) level(thing, rig);
+  }
+}
+
+/** The words on a thing stay upright, and nothing shows through the date and the numbers at the top. */
+function level({ position: { x, y, z }, userData: { words, top }, children }, rig) {
+  if (!words) return;
+  upright(words, rig.camera);
+  const clear = rig.clear(x, y + top, z);
+  words.material.opacity *= clear;
+  if (children[0] !== words && children.length === 2) children[0].material.opacity *= clear; // the pole goes with its board
 }
 
 /** Dark ground with a line for every five days, and a sky with stars. */
@@ -177,6 +197,36 @@ export function buildWorld(last) {
       ground.material.uniforms.uAlpha.value = night;
       sky.position.copy(eye);
       stars.position.copy(eye);
+    },
+  };
+}
+
+/** Specks that hang still in the air around the track, so you can feel yourself pass them. */
+export function buildDust(track) {
+  const each = 14; // for each day
+  const spots = new Float32Array(track.last * each * 3);
+  let seed = 23;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < track.last * each; i++) {
+    const p = track.at(i / each);
+    const side = random() < 0.5 ? -1 : 1;
+    spots.set([p.x, p.y - 26 + random() * 60, p.z + side * (5 + 46 * random() ** 1.6)], i * 3);
+  }
+  const paint = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uAlpha: { value: 0 }, uTall: { value: 1 } },
+    vertexShader: 'uniform float uTall; varying float vShow; void main() { vec4 eye = modelViewMatrix * vec4(position, 1.0); float far = -eye.z; vShow = smoothstep(2.0, 7.0, far) * (1.0 - smoothstep(70.0, 150.0, far)); gl_PointSize = clamp(uTall * 0.11 / max(far, 1.0), 1.0, 9.0); gl_Position = projectionMatrix * eye; }',
+    fragmentShader: 'uniform float uAlpha; varying float vShow; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(0.72, 0.82, 1.0, (1.0 - smoothstep(0.35, 1.0, r)) * vShow * uAlpha); }',
+  });
+  const points = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(spots, 3)), paint);
+  points.frustumCulled = false;
+  return {
+    points,
+    show(amount, height) {
+      points.visible = amount > 0.5;
+      paint.uniforms.uAlpha.value = (amount - 0.5) * 1.1;
+      paint.uniforms.uTall.value = height * Math.min(2, devicePixelRatio);
     },
   };
 }

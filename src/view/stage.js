@@ -3,15 +3,20 @@ import { RoomEnvironment } from '../../vendor/three/RoomEnvironment.js';
 import { DAY, PERCENT, bend, lane, layTrack, smooth } from '../core/track.js';
 import { grown, weight } from '../core/market.js';
 import { SIDE } from '../core/zoom.js';
+import { Balls } from './balls.js';
 import { COLORS } from './colors.js';
 import { buildRails } from './rails.js';
 import { ribbons } from './ribbon.js';
 import { ALL, Rig, TRACKS } from './rig.js';
-import { buildBoards, buildGates, buildWorld, fade } from './scenery.js';
+import { buildBoards, buildDust, buildGates, buildWorld, fade } from './scenery.js';
 import { buildTrain } from './train.js';
+import { buildWalls } from './walls.js';
 
 const KINDS = ['size', 'equal'];
 const TAP = 7; // pixels
+const TURN = 5; // percent that counts as a new fall or climb
+const STEP = 3; // percent between the lines that show how deep it is
+const mix = THREE.MathUtils.lerp;
 const clamp = (v, low = 0, high = 1) => Math.min(high, Math.max(low, v));
 
 /** Everything drawn in 3D, and every way to touch it. */
@@ -48,15 +53,34 @@ export class Stage {
       const drawn = this.#drawTrack(track);
       const gates = buildGates(track, market.days);
       const boards = buildBoards(track, events);
+      const walls = buildWalls(track, { turn: TURN, step: STEP, outside: kind === 'size' ? 1 : -1 });
       const train = buildTrain(kind);
-      this.year.add(rails.group, drawn, gates, boards);
+      this.year.add(rails.group, drawn, gates, boards, walls.wall, walls.marks);
       this.scene.add(train.group);
-      this.tracks[kind] = { track, rails, drawn, gates, boards, train };
+      this.tracks[kind] = { track, rails, drawn, gates, boards, walls, train };
     }
     this.#drawCompanies();
     this.#zeroLine();
+    this.dust = buildDust(this.tracks.size.track);
+    this.year.add(this.dust.points);
+    this.balls = new Balls({ count: market.count, rows: market.companies.map((c) => c.row), heft: (row, day) => weight(market, 'size', row, day), grown: (row, day) => grown(market, row, day), lanes: this.lanes });
+    this.scene.add(this.balls.group);
     this.stale = true;
     this.#listen();
+  }
+
+  /**
+   * Draws the ride once while you are still looking at the whole picture, so zooming in the first time does not
+   * stutter. The view you had is drawn again before the screen changes.
+   */
+  #warmUp() {
+    this.warm = true;
+    const later = window.requestIdleCallback ?? ((next) => setTimeout(next, 200));
+    later(() => {
+      const now = this.view;
+      if (now.zoom < 0.3) for (const zoom of [0.6, 1]) this.draw({ ...now, zoom, crowd: 1 });
+      this.draw(now);
+    });
   }
 
   #drawTrack(track) {
@@ -168,9 +192,10 @@ export class Stage {
   }
 
   /** @param {{day: number, zoom: number, kind: 'size'|'equal', crowd: number, pick: number}} state */
-  draw({ day, zoom, kind, crowd, pick, range }) {
+  draw({ day, zoom, kind, crowd, pick, range, rush }) {
+    this.view = { day, zoom, kind, crowd, pick, range, rush };
     const { rig, tracks, renderer } = this;
-    rig.update(day, zoom, tracks[kind].track, crowd, range);
+    rig.update(day, zoom, tracks[kind].track, crowd, range, rush);
     this.state = { day, zoom, kind };
     this.year.scale.copy(rig.scale);
     const { swing, board } = rig.frame;
@@ -187,8 +212,9 @@ export class Stage {
       line.uWide.value = mine ? 4 : 3;
       line.uAlpha.value = 1 - clamp((zoom - 0.3) / 0.2);
       t.drawn.visible = line.uAlpha.value > 0;
-      fade(t.gates, clamp((zoom - 0.42) / 0.12) * (mine ? 1 : 0.5));
-      fade(t.boards, mine ? clamp((zoom - 0.62) / 0.12) : 0);
+      fade(t.gates, clamp((zoom - 0.42) / 0.12) * (mine ? 1 : 0.5), rig);
+      fade(t.boards, mine ? clamp((zoom - 0.62) / 0.12) : 0, rig, day);
+      t.walls.show({ alpha: mine ? mix(1.5, 1, swing) * (1 - rig.wide) : 0, near: swing, day, rig });
       t.train.group.visible = zoom > 0.3; // a dot stands in for it before that
       const size = Math.max(1, 1 + (1.6 - 1) * (1 - clamp((zoom - 0.3) / 0.2)));
       t.train.place(t.track, day, rig.scale, size);
@@ -199,7 +225,7 @@ export class Stage {
     const c = this.crowd.material.uniforms;
     c.uWindow.value.set(...window_);
     c.uHaze.value = 0.0016 * swing;
-    c.uAlpha.value = crowd * THREE.MathUtils.lerp(0.2, 0.62, clamp(zoom / 0.7));
+    c.uAlpha.value = crowd * THREE.MathUtils.lerp(0.2, 0.62, clamp(zoom / 0.7)) * (1 - 0.35 * swing);
     c.uPick.value = pick;
     c.uDim.value = pick >= 0 ? 0.35 : 1;
     this.crowd.visible = crowd > 0.01;
@@ -207,8 +233,11 @@ export class Stage {
     this.picked?.mesh.material.uniforms.uWindow.value.set(...window_);
     this.zero.material.uniforms.uWindow.value.set(...window_);
     this.zero.material.uniforms.uAlpha.value = 1 - clamp((zoom - 0.4) / 0.2);
+    this.dust.show(swing, rig.height);
+    this.balls.update(rig, day, crowd * clamp(rig.wide * 1.5));
     renderer.render(this.scene, rig.camera);
     this.stale = false;
+    if (!this.warm) this.#warmUp();
   }
 
   /** How much room the picture needs, bottom and top in percent: the tracks, everyone, or the tracks and one company. */
@@ -237,7 +266,10 @@ export class Stage {
   /** The company nearest to a point on the canvas. */
   #companyAt(x, y, within) {
     const { rig, state } = this;
-    if (!state || !this.crowd.visible) return -1;
+    if (!state) return -1;
+    // A ball is the easiest thing to hit, so it goes first.
+    for (const { row, show, px } of this.balls.items) if (show > 0.5 && px && Math.hypot(px.x - x, px.y - y) < px.r + within / 2) return row;
+    if (!this.crowd.visible) return -1;
     const side = rig.frame.swing < 0.5;
     const days = [];
     if (side) days.push(clamp(rig.dayAt(x), 0, this.last));
@@ -310,9 +342,7 @@ export class Stage {
       if (moved < TAP || !this.rig.frame) return;
       const dx = now.x - was.x;
       if (this.rig.frame.swing > 0.5) {
-        const { look } = this.rig;
-        look.yaw = clamp(look.yaw - dx * 0.005, -2.6, 2.6);
-        if (e.pointerType === 'mouse') look.pitch = clamp(look.pitch + (now.y - was.y) * 0.003, -0.7, 0.8);
+        this.rig.turn(dx, now.y - was.y);
         on.look();
       } else if (this.state.zoom < SIDE * 0.24) on.day(this.rig.dayAt(now.x));
       else on.day(this.state.day - (dx / this.rig.width) * this.rig.frame.span);
@@ -320,7 +350,7 @@ export class Stage {
     const drop = (e) => {
       const was = held.get(e.pointerId);
       held.delete(e.pointerId);
-      if (!was || e.type === 'pointercancel') return;
+      if (!was || e.type === 'pointercancel' || !this.rig.frame) return on.release();
       if (moved < TAP && held.size === 0) {
         if (this.rig.frame.swing > 0.5) on.pick(this.#companyAt(was.x, was.y, 22));
         else {
@@ -340,6 +370,7 @@ export class Stage {
     let mode = null;
     let quiet = 0;
     canvas.addEventListener('wheel', (e) => {
+      if (!this.state) return; // nothing is drawn yet
       clearTimeout(quiet);
       quiet = setTimeout(() => (mode = null), 180);
       const lines = e.deltaMode === 1 ? 18 : 1;
